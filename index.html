@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Cloud Neon Love</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #111;
+      overflow: hidden;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* --- Mây hồng neon --- */
+    .cloud {
+      width: 220px;
+      height: 70px;
+      background: #ff4fb8;
+      border-radius: 100px;
+      position: relative;
+      box-shadow: 0 0 20px #ff4fb8,
+                  0 0 40px #ff4fb8,
+                  0 0 60px #ff4fb8;
+    }
+
+    .cloud::before,
+    .cloud::after {
+      content: "";
+      position: absolute;
+      background: #ff4fb8;
+      border-radius: 50%;
+      box-shadow: 0 0 20px #ff4fb8,
+                  0 0 40px #ff4fb8,
+                  0 0 60px #ff4fb8;
+    }
+
+    .cloud::before {
+      width: 110px;
+      height: 110px;
+      top: -55px;
+      left: 10px;
+    }
+
+    .cloud::after {
+      width: 130px;
+      height: 130px;
+      top: -65px;
+      right: 10px;
+    }
+
+    /* --- Khung chữ --- */
+    .text-box {
+      width: 260px;
+      height: 40px;
+      background: #ff4fb8;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      box-shadow: 0 0 15px #ff4fb8;
+      position: relative;
+    }
+
+    .marquee {
+      white-space: nowrap;
+      position: absolute;
+      width: 100%;
+      color: white;
+      font-size: 14px;
+      font-family: Arial, sans-serif;
+      animation: scroll 9.6s linear infinite;
+    }
+
+    @keyframes scroll {
+      from { transform: translateX(100%); }
+      to { transform: translateX(-100%); }
+    }
+
+    /* --- Trái tim rơi --- */
+    .heart {
+      position: absolute;
+      top: 0;
+      color: #ff4fb8;
+      font-size: 20px;
+      animation: fall 5s linear forwards;
+    }
+
+    @keyframes fall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(360deg); opacity: 0; }
+    }
+
+    /* --- Nút bật nhạc --- */
+    #play-btn {
+      margin-top: 10px;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 8px;
+      background: #ff4fb8;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 0 10px #ff4fb8;
+      transition: transform 0.2s;
+    }
+    #play-btn:hover {
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+<body>
+  <div class="cloud"></div>
+
+  <div class="text-box">
+    <div class="marquee" id="marquee"></div>
+  </div>
+
+  <!-- Nhạc -->
+  <audio id="bg-music" src="music.mp3" loop></audio>
+  <button id="play-btn">▶ Bật nhạc</button>
+
+  <script>
+    // --- Các câu chữ ---
+    const texts = [
+      "Gudmorning công chúaa",
+      "chúc nàng có một buổi sáng",
+      "vui vẻ, tích cực",
+      "nhiều năng lượng",
+      "luôn cute dễ thuongw sigma absolutely skibidi siu cấp vũ trụ nhaaa :))"
+    ];
+
+    let index = 0;
+    const marquee = document.getElementById("marquee");
+
+    function updateText() {
+      marquee.textContent = texts[index];
+      index = (index + 1) % texts.length;
+    }
+
+    updateText();
+    setInterval(updateText, 9600); // mỗi câu ~9.6s
+
+    // --- Tạo trái tim ---
+    function createHeart() {
+      const heart = document.createElement("div");
+      heart.classList.add("heart");
+      heart.textContent = "❤";
+
+      // tim xuất hiện ngẫu nhiên trên ngang màn hình
+      heart.style.left = Math.random() * window.innerWidth + "px";
+      heart.style.fontSize = (Math.random() * 15 + 10) + "px";
+      heart.style.color = ["#ff4fb8", "#ff0000", "#ff8800", "#ffff66", "#ffffff", "#cc66ff"][Math.floor(Math.random()*6)];
+      heart.style.animationDuration = (Math.random() * 2 + 3) + "s";
+
+      document.body.appendChild(heart);
+
+      setTimeout(() => {
+        heart.remove();
+      }, 5000);
+    }
+
+    // --- Nhạc & phân tích beat ---
+    const music = document.getElementById("bg-music");
+    const playBtn = document.getElementById("play-btn");
+
+    let audioCtx, analyser, source, dataArray;
+
+    function setupAudio() {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      source = audioCtx.createMediaElementSource(music);
+      analyser = audioCtx.createAnalyser();
+      source.connect(analyser);
+      analyser.connect(audioCtx.destination);
+      analyser.fftSize = 256;
+      const bufferLength = analyser.frequencyBinCount;
+      dataArray = new Uint8Array(bufferLength);
+    }
+
+    function animateHearts() {
+      if (!analyser) return;
+      analyser.getByteFrequencyData(dataArray);
+      let avg = dataArray.reduce((a,b) => a+b) / dataArray.length;
+
+      // Nếu beat mạnh (âm lượng cao) thì rơi nhiều tim
+      if (avg > 120) {
+        for (let i = 0; i < 3; i++) createHeart();
+      } else if (avg > 80) {
+        createHeart();
+      }
+
+      requestAnimationFrame(animateHearts);
+    }
+
+    // Xử lý autoplay
+    window.addEventListener("load", () => {
+      music.play().then(() => {
+        setupAudio();
+        animateHearts();
+      }).catch(() => {
+        playBtn.style.display = "inline-block";
+      });
+    });
+
+    playBtn.addEventListener("click", () => {
+      music.play();
+      setupAudio();
+      animateHearts();
+      playBtn.style.display = "none";
+    });
+  </script>
+</body>
+</html>
